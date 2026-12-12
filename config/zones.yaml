@@ -1,0 +1,178 @@
+# External daily series (not from ENTSO-E) - zones refer to these by key
+external_series:
+  gas_ttf:
+    file: data/external/ttf_daily.csv
+    source: data/external/source/ttf/ttf_investing_2017-12-01_2025-12-31.csv
+    unit: EUR/MWh
+  carbon_price:
+    file: data/external/eua_daily.csv
+    source: data/external/source/eua/emission-spot-primary-market-auction-report-2012-2025-data
+    unit: EUR/t
+  gas_mibgas:
+    file: data/external/mibgas_daily.csv
+    source: data/external/source/mibgas
+    unit: EUR/MWh
+  fx_gbp:
+    file: data/external/fx_gbp_daily.csv # not written; fx.py reads the source directly
+    source: data/external/source/ecb/ECB Data Portal_20261130115126.csv
+    unit: GBP per EUR
+  gas_nbp:
+    file: data/external/nbp_daily.csv
+    source: data/external/source/nbp/UK NBP Natural Gas Quaterly Futures Historical Data.csv
+    unit: EUR/MWh # converted from pence/therm and GBP
+  carbon_gb:
+    file: data/external/carbon_gb_daily.csv
+    source: data/external/source/uka/uk_ets_auctions.pdf
+    unit: EUR/t # EU ETS until 18 May 2021, UK ETS (converted from GBP) from 19 May 2021
+  fx_usd:
+    file: data/external/fx_usd_daily.csv # not written; fx.py reads the source directly
+    source: data/external/source/ecb/ECB Data Portal_20261130185026.csv
+    unit: USD per EUR
+  coal_api2:
+    file: data/external/coal_api2_daily.csv
+    source: data/external/source/coal/Rotterdam Coal Futures Historical Data.csv
+    unit: EUR/t # API2 Rotterdam front-month futures, converted from USD/t with the ECB rate of the same date
+  battery_gb:
+    file: data/external/battery_gb_monthly.csv
+    source: data/external/source/battery/DUKES_5.16.xlsx
+    unit: MW # UK grid-scale (incl. Northern Ireland), annual
+  battery_fr:
+    file: data/external/battery_fr_monthly.csv
+    source: data/external/source/battery/RTE_PAD_battery_capacity.csv
+    unit: MW # annual
+  battery_de_lu:
+    file: data/external/battery_de_lu_monthly.csv
+    source: data/external/source/battery/bessCumulativePowerChart.csv
+    unit: MW # large-scale (>= 1 MWh), monthly, converted from GW
+
+# One entry per zone - every zone has every key, even if empty
+zones:
+  DE_LU:
+    name: "Germany-Luxembourg"
+    entsoe_code: "DE_LU"
+    timezone: "Europe/Berlin"
+    start_date: "2019-01-01" # start of zone in 2019 (2018 data after DE-AT-LU split in October is patchy)
+    end_date: "2025-12-31" # inclusive, local time zone
+    daylight_location: # Niederdorla, geographic centre of Germany
+      lat: 51.161
+      lon: 10.449
+    gas_series: "gas_ttf"
+    co2_series: "carbon_price"
+    gas_cap: null
+    extra_controls: ["battery_capacity", "nuclear_available", "coal_price"] # names from schema.OPTIONAL
+    capacity_source: "entsoe"
+    data_source: "entsoe"
+    neighbours: # direct links; date = first day-ahead delivery day if the link opened during the period
+      AT: null
+      BE: "2020-11-18"   # ALEGrO
+      CH: null
+      CZ: null
+      DK_1: null
+      DK_2: null
+      FR: null
+      NL: null
+      NO_2: "2020-12-09" # NordLink (trial commercial operation)
+      PL: null
+      SE_4: null
+
+  FR:
+    name: "France"
+    entsoe_code: "FR"
+    timezone: "Europe/Paris"
+    start_date: "2019-01-01"
+    end_date: "2025-12-31"
+    daylight_location: # approx. centre of mainland France
+      lat: 46.60
+      lon: 2.45
+    gas_series: "gas_ttf"
+    co2_series: "carbon_price"
+    gas_cap: null
+    extra_controls: ["battery_capacity", "nuclear_available", "hydro_reservoir"]
+    capacity_source: "entsoe"
+    data_source: "entsoe"
+    neighbours: {BE: null, CH: null, DE_LU: null, ES: null, GB: null, IT_NORD: null}
+
+  DK_1:
+    name: "Denmark West (DK1)"
+    entsoe_code: "DK_1"
+    timezone: "Europe/Copenhagen"
+    start_date: "2019-01-01"
+    end_date: "2025-12-31"
+    daylight_location: # approx. centre of Jutland
+      lat: 56.00
+      lon: 9.20
+    gas_series: "gas_ttf"
+    co2_series: "carbon_price"
+    gas_cap: null
+    extra_controls: ["hydro_reservoir"]
+    capacity_source: "energinet"
+    data_source: "entsoe"
+    neighbours: {DE_LU: null, DK_2: null, NL: null, NO_2: null, SE_3: null, GB: "2023-12-29"} # Viking Link
+
+  PL:
+    name: "Poland"
+    entsoe_code: "PL"
+    timezone: "Europe/Warsaw"
+    start_date: "2020-01-01"
+    end_date: "2025-12-31"
+    daylight_location: # approx. centre of Poland
+      lat: 52.00
+      lon: 19.10
+    gas_series: "gas_ttf"
+    co2_series: "carbon_price"
+    gas_cap: null
+    extra_controls: ["coal_price"]
+    capacity_source: "entsoe"
+    data_source: "entsoe"
+    neighbours: {CZ: null, DE_LU: null, LT: null, SE_4: null, SK: null}
+
+  ES:
+    name: "Spain"
+    entsoe_code: "ES"
+    timezone: "Europe/Madrid"
+    start_date: "2019-01-01"
+    end_date: "2025-12-31"
+    daylight_location: # approx. centre of mainland Spain
+      lat: 40.31
+      lon: -3.68
+    gas_series: "gas_mibgas" 
+    co2_series: "carbon_price"
+    gas_cap: "iberian" # Iberian exception: gas = min(lagged MIBGAS, reference price), 15 Jun 2022 - 31 Dec 2023
+    extra_controls: ["nuclear_available", "hydro_reservoir"]
+    capacity_source: "entsoe"
+    data_source: "entsoe"
+    neighbours: {FR: null, PT: null}
+  
+  FI:
+    name: "Finland"
+    entsoe_code: "FI"
+    timezone: "Europe/Helsinki"
+    start_date: "2020-01-01"
+    end_date: "2025-12-31"
+    daylight_location: # approx. centre of Finland
+      lat: 64.00
+      lon: 26.00
+    gas_series: "gas_ttf"
+    co2_series: "carbon_price"
+    gas_cap: null
+    extra_controls: ["nuclear_available", "hydro_reservoir"]
+    capacity_source: "fingrid"
+    data_source: "entsoe"
+    neighbours: {EE: null, NO_4: null, SE_1: null, SE_3: null} # Russia excluded (no trade since 2022)
+
+  GB:
+    name: "Great Britain"
+    entsoe_code: "GB"
+    timezone: "Europe/London"
+    start_date: "2020-01-01"
+    end_date: "2025-12-31"
+    daylight_location: # Whitendale Hanging Stones, Ordnance Survey centre of Great Britain
+      lat: 54.004
+      lon: -2.548
+    gas_series: "gas_nbp"
+    co2_series: "carbon_gb"
+    gas_cap: null
+    extra_controls: ["battery_capacity", "nuclear_available"]
+    capacity_source: "desnz"
+    data_source: "gb"
+    neighbours: {BE: null, DK_1: "2023-12-29", FR: null, NL: null, NO_2: "2021-10-01"} # IE_SEM dropped (no ENTSO-E load data after 2021)

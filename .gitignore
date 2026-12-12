@@ -1,0 +1,26 @@
+# Environment and editor files
+/.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+.env
+.vscode/
+
+# Kept locally, not committed
+/0 Bin/
+/data/raw/
+/data/external/*
+!/data/external/SOURCES.md
+
+# Outputs: only the final figures are committed; results CSVs and
+# per-run figures stay local
+/outputs/**
+!/outputs/**/
+!/outputs/UK/mean_vs_cate_wind.png
+!/outputs/UK/mean_vs_cate_solar.png
+!/outputs/UK/LWPR_wind.png
+!/outputs/UK/LWPR_solar.png
+!/outputs/UK/quantile_wind.png
+!/outputs/UK/quantile_solar.png
+!/outputs/*/versions_2020-2025_w5000*.png
+!/outputs/comparison/2020-2025_w5000_versions/dumbbell_*.png
