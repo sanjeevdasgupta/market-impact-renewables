@@ -10,8 +10,11 @@ for wind and solar:
 
 GB, which has v1 and v2, gets two figures,
 outputs/GB/versions_{label}_part1.png (v1 to v3) and _part2.png (v3 to
-v5, with v1 to v3 shown faintly for context). Other zones get one
-figure, outputs/{zone}/versions_{label}.png.
+v5, with v1 to v3 shown faintly for context), and a one-page summary,
+_key_steps.png: step panels for the two steps that move the estimate
+most (v1 to v2 and v3 to v4) next to the average effect of all five
+versions. Other zones get one figure,
+outputs/{zone}/versions_{label}.png.
 
 Across zones, in outputs/comparison/{label}_versions/:
 
@@ -67,6 +70,8 @@ NEW = {"wind": "#1a5aae", "solar": "#c05e00"}  # step panels: version after
 CONTEXT = "#b5b5b5"  # versions shown only for context
 # A zone gets one figure per part that has at least two of its versions.
 PARTS = [["v1", "v2", "v3"], ["v3", "v4", "v5"]]
+# GB summary figure: the two steps that move the estimate most.
+KEY_STEPS = [("v1", "v2"), ("v3", "v4")]
 # Solar dumbbell also without Finland, as described above.
 DUMBBELLS = [("wind", []), ("solar", []), ("solar", ["FI"])]
 
@@ -83,6 +88,11 @@ plt.rcParams.update(
         "legend.frameon": False,
     }
 )
+
+
+def shown_name(v):
+    """Return a version's name as shown in figures (v1 -> V1)."""
+    return v.upper()
 
 
 def settings(zone, model):
@@ -220,7 +230,7 @@ def draw_averages(ax, tech, versions, active, avg, band, steps):
     ax.text(-0.4, y1 + 0.41 * span, "change per step", fontsize=8, color=INK2, va="center")
     if y0 - 0.08 * span < 0 < y1 + 0.45 * span:
         ax.axhline(0, color=INK2, lw=0.8)
-    ax.set_xticks(x, [f"{v}\n{STEPS[v]}" for v in versions], fontsize=8)
+    ax.set_xticks(x, [f"{shown_name(v)}\n{STEPS[v]}" for v in versions], fontsize=8)
     for tick_label, v in zip(ax.get_xticklabels(), versions):
         if v not in active:
             tick_label.set_color(CONTEXT)
@@ -237,15 +247,24 @@ def draw_averages(ax, tech, versions, active, avg, band, steps):
     )
 
 
-def figure(data, results, part, title, out, context_note):
+def figure(data, results, part, title, out, context_note, pairs=None):
     """Save one figure for the versions in part.
 
     Step panels for the versions in part; average effects for every
-    version up to the part's last one.
+    version up to the part's last one. With pairs, step panels for
+    those (before, after) pairs only, and every version is shown at
+    full strength in the average effects.
     """
-    last = VERSIONS.index(part[-1])
-    shown = [v for v in VERSIONS if v in data["wind"] and VERSIONS.index(v) <= last]
-    n, k = len(part) - 1, len(shown)
+    if pairs is None:
+        pairs = list(zip(part, part[1:]))
+        last = VERSIONS.index(part[-1])
+        shown = [v for v in VERSIONS if v in data["wind"] and VERSIONS.index(v) <= last]
+        active = set(part)
+    else:
+        shown = [v for v in VERSIONS if v in data["wind"]]
+        active = set(shown)
+    in_panels = sorted({v for pair in pairs for v in pair}, key=VERSIONS.index)
+    n, k = len(pairs), len(shown)
     fig, axes = plt.subplots(
         2,
         n + 1,
@@ -253,12 +272,12 @@ def figure(data, results, part, title, out, context_note):
         gridspec_kw={"width_ratios": [1] * n + [0.42 * k + 0.15]},
     )
     for r, tech in enumerate(TECHS):
-        w = {v: smoothed_summary(data[tech][v], tech) for v in part}
+        w = {v: smoothed_summary(data[tech][v], tech) for v in in_panels}
         # The x range covers the bands, except the widest 2%.
-        lo = min(min(np.quantile(w[v]["lower"], 0.02) for v in part), 0)
-        hi = max(max(np.quantile(w[v]["upper"], 0.98) for v in part), 0)
+        lo = min(min(np.quantile(w[v]["lower"], 0.02) for v in in_panels), 0)
+        hi = max(max(np.quantile(w[v]["upper"], 0.98) for v in in_panels), 0)
         pad = 0.08 * (hi - lo)
-        for c, (a, b) in enumerate(zip(part, part[1:])):
+        for c, (a, b) in enumerate(pairs):
             ax = axes[r, c]
             for v, colour, lw, alpha in [(a, OLD, 1.6, 0.22), (b, NEW[tech], 2.4, 0.25)]:
                 ax.fill_betweenx(
@@ -269,7 +288,13 @@ def figure(data, results, part, title, out, context_note):
                     alpha=alpha,
                     lw=0,
                 )
-                ax.plot(w[v]["mean"], w[v]["penetration"], color=colour, lw=lw, label=v)
+                ax.plot(
+                    w[v]["mean"],
+                    w[v]["penetration"],
+                    color=colour,
+                    lw=lw,
+                    label=shown_name(v),
+                )
             ax.axvline(0, color=INK2, lw=0.8)
             ax.grid(color=GRID, lw=0.8)
             ax.set_axisbelow(True)
@@ -281,13 +306,17 @@ def figure(data, results, part, title, out, context_note):
                 ax.set_ylabel(f"Forecasted {tech} penetration (%)")
                 ax.set_xlabel("Effect on price (EUR/MWh per 1% of avg. load)")
             ax.set_title(
-                f"{a} → {b}\n{TITLES[b]}", loc="left", fontsize=10, fontweight="bold", pad=22
+                f"{shown_name(a)} → {shown_name(b)}\n{TITLES[b]}",
+                loc="left",
+                fontsize=10,
+                fontweight="bold",
+                pad=22,
             )
             ax.legend(
                 loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, handlelength=1.5, fontsize=8.5
             )
         avg, band, steps, _ = results[tech]
-        draw_averages(axes[r, n], tech, shown, set(part), avg, band, steps)
+        draw_averages(axes[r, n], tech, shown, active, avg, band, steps)
         axes[r, 0].text(
             -0.3,
             1.17,
@@ -382,10 +411,10 @@ def dumbbell(table, tech, drop, out_dir):
             markerfacecolor="white",
             markeredgecolor=SHADES[tech][2],
             markeredgewidth=2,
-            label="v3 (first version in every zone)",
+            label="V3 (first version in every zone)",
         ),
         plt.Line2D(
-            [], [], marker="o", ls="", markersize=7, color=SHADES[tech][4], label="v5 (final)"
+            [], [], marker="o", ls="", markersize=7, color=SHADES[tech][4], label="V5 (final)"
         ),
     ]
     if has_v1:
@@ -399,7 +428,7 @@ def dumbbell(table, tech, drop, out_dir):
                 markerfacecolor="none",
                 markeredgecolor=OLD,
                 markeredgewidth=1.4,
-                label="v1, paper's model (GB only)",
+                label="V1, paper's model (GB only)",
             )
         )
     ax.legend(
@@ -411,7 +440,7 @@ def dumbbell(table, tech, drop, out_dir):
         handletextpad=0.3,
     )
     ax.set_title(
-        f"{tech.capitalize()}: average effect, v3 vs v5",
+        f"{tech.capitalize()}: average effect, V3 vs V5",
         loc="left",
         fontsize=12,
         fontweight="bold",
@@ -462,14 +491,26 @@ for zone in zones:
         if len(parts) == 1:
             title, suffix = f"{name}: estimates by model version", ""
         else:
-            title = f"{name} ({i} of {len(parts)}): {part[0]} to {part[-1]}"
+            span = f"{shown_name(part[0])} to {shown_name(part[-1])}"
+            title = f"{name} ({i} of {len(parts)}): {span}"
             suffix = f"_part{i}"
         earlier = [v for v in data["wind"] if VERSIONS.index(v) < VERSIONS.index(part[0])]
         note = ""
         if earlier:
-            note = f" Faint dotted part: {earlier[0]} to {part[0]}, for " "context (see part 1)."
+            note = (
+                f" Faint dotted part: {shown_name(earlier[0])} to "
+                f"{shown_name(part[0])}, for context (see part 1)."
+            )
         out = ROOT / "outputs" / zone / f"versions_{label}{suffix}.png"
         figure(data, results, part, title, out, note)
+    if all(v in data["wind"] for pair in KEY_STEPS for v in pair):
+        out = ROOT / "outputs" / zone / f"versions_{label}_key_steps.png"
+        note = (
+            "\nSteps V2 to V3 and V4 to V5 change the average by little and are "
+            "shown in the step chart only (curves in the two-part figures)."
+        )
+        title = f"{name}: the two steps that move the estimate most"
+        figure(data, results, None, title, out, note, pairs=KEY_STEPS)
 
 # Table across zones: average effect per version and change per step.
 if rows:
